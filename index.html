@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能外卖柜系统 - 完整版</title>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: "Microsoft YaHei", sans-serif;
+    }
+
+    body {
+        background: linear-gradient(135deg, #0f12a2, #1e293b, #0f12a2);
+        min-height: 100vh;
+        color: #fff;
+        padding-bottom: 40px;
+    }
+
+    .header {
+        background: rgba(255, 255, 255, 0.08);
+        text-align: center;
+        padding: 20px;
+        font-size: 22px;
+        font-weight: bold;
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .login-box {
+        max-width: 420px;
+        margin: 80px auto;
+        padding: 30px;
+        background: rgba(255,255,255,0.08);
+        border-radius: 16px;
+        border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .login-box h3 {
+        text-align: center;
+        margin-bottom: 25px;
+        font-size: 20px;
+    }
+
+    .login-box input {
+        width: 100%;
+        padding: 14px;
+        border-radius: 12px;
+        border: none;
+        background: rgba(255,255,255,0.1);
+        color: white;
+        font-size: 16px;
+        margin-bottom: 15px;
+        outline: none;
+    }
+
+    .login-box button {
+        width: 100%;
+        padding: 14px;
+        border: none;
+        border-radius: 12px;
+        font-size: 16px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.2s;
+        margin: 8px 0;
+    }
+
+    .btn-admin {
+        background: #ef4444;
+        color: #fff;
+    }
+
+    .btn-user {
+        background: #22c55e;
+        color: #fff;
+    }
+
+    .btn-register {
+        background: #3b82f6;
+        color: #fff;
+    }
+
+    .btn-switch {
+        background: transparent;
+        border: 1px solid #aaa !important;
+        color: #fff;
+    }
+
+    .nav {
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+        padding: 15px 20px;
+        flex-wrap: wrap;
+    }
+
+    .nav button {
+        padding: 10px 18px;
+        border: none;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.1);
+        color: white;
+        font-size: 15px;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+    .nav button:hover {
+        background: rgba(255, 255, 255, 0.2);
+    }
+
+    .page {
+        display: none;
+        max-width: 500px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+
+    .page.active {
+        display: block;
+    }
+
+    .card {
+        background: rgba(255, 255, 255, 0.08);
+        border-radius: 16px;
+        padding: 22px;
+        margin-bottom: 16px;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255,255,255,0.1);
+        transition: all 0.3s;
+    }
+
+    .card-success {
+        background: rgba(34, 197, 94, 0.15) !important;
+        border-color: #22c55e !important;
+    }
+
+    .card-fail {
+        background: rgba(239, 68, 68, 0.15) !important;
+        border-color: #ef4444 !important;
+    }
+
+    .card h3 {
+        margin-bottom: 16px;
+        font-size: 18px;
+        color: #f1f5f9;
+    }
+
+    .card p {
+        margin: 10px 0;
+        font-size: 15px;
+        color: #cbd5e1;
+    }
+
+    .badge {
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: bold;
+    }
+
+    .badge-free {
+        background: #22c55e;
+    }
+
+    .badge-used {
+        background: #f59e0b;
+    }
+
+    .badge-lock {
+        background: #f87171;
+    }
+
+    input[type="text"], input[type="password"] {
+        width: 100%;
+        padding: 14px;
+        border-radius: 12px;
+        border: none;
+        background: rgba(255,255,255,0.1);
+        color: white;
+        font-size: 16px;
+        margin-top: 10px;
+        outline: none;
+    }
+
+    button.action {
+        width: 100%;
+        padding: 15px;
+        border-radius: 12px;
+        border: none;
+        font-size: 16px;
+        font-weight: bold;
+        margin-top: 15px;
+        cursor: pointer;
+        transition: all 0.2s;
+    }
+
+    .btn-refresh {
+        background: #8b5cf6;
+        color: #fff;
+    }
+    .btn-add {
+        background: #3b82f6;
+        color: white;
+    }
+    .btn-del {
+        background: #f87171;
+        color: white;
+    }
+    .btn-clear-log {
+        background: #64748b;
+        color: white;
+    }
+    .btn-unlock {
+        background: #ef4444;
+        color: white;
+    }
+    .btn-save {
+        background: #22c55e;
+        color: white;
+    }
+    .btn-lock {
+        background: #f59e0b;
+        color: white;
+        margin-left:5px;
+    }
+
+    button.action:active {
+        transform: scale(0.97);
+    }
+
+    .otp-box {
+        display: flex;
+        justify-content: space-between;
+        margin: 20px 0;
+    }
+
+    .otp {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        background: white;
+        color: #111;
+        text-align: center;
+        font-size: 26px;
+        font-weight: bold;
+        border: none;
+        pointer-events: none;
+    }
+
+    .tip {
+        text-align: center;
+        margin-top: 15px;
+        font-size: 16px;
+        font-weight: bold;
+        min-height: 20px;
+    }
+
+    .label {
+        color: #94a3b8;
+        margin-right: 8px;
+    }
+
+    .log-area {
+        height: 260px;
+        overflow-y: auto;
+        background: rgba(0,0,0,0.2);
+        border-radius: 8px;
+        padding: 10px;
+        margin-top: 10px;
+    }
+
+    .log-item {
+        font-size: 13px;
+        line-height: 1.6;
+        color: #e2e8f0;
+        border-bottom: 1px solid rgba(255,255,255,0.08);
+        padding: 4px 0;
+    }
+
+    .logout-btn {
+        text-align: center;
+        margin: 20px;
+    }
+    .logout-btn button {
+        padding: 8px 20px;
+        background: rgba(255,255,255,0.1);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .hide {
+        display: none !important;
+    }
+
+    .cab-list {
+        margin-top: 15px;
+        max-height: 200px;
+        overflow-y: auto;
+    }
+    .cab-item {
+        padding: 8px 10px;
+        background: rgba(255,255,255,0.05);
+        border-radius: 6px;
+        margin-bottom: 6px;
+        font-size: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items:center;
+    }
+    .btn-group-row {
+        display: flex;
+        gap: 10px;
+    }
+    .btn-group-row button {
+        flex: 1;
+    }
+
+    .user-list {
+        margin-top: 15px;
+        max-height: 280px;
+        overflow-y: auto;
+    }
+    .user-item {
+        padding: 10px;
+        background: rgba(255,255,255,0.05);
+        border-radius: 8px;
+        margin-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .user-item button {
+        padding: 6px 10px;
+        background: #ef4444;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 12px;
+        cursor: pointer;
+    }
+</style>
+</head>
+
+<body>
+<div class="header">📦 智能外卖柜系统</div>
+
+<!-- 登录页面 -->
+<div id="loginPage" class="login-box">
+    <h3>请选择身份登录</h3>
+    <input id="username" placeholder="账号" value="">
+    <input id="pwd" type="password" placeholder="密码" value="">
+    <button class="btn-admin" onclick="login('admin')">管理员登录</button>
+    <button class="btn-user" onclick="login('user')">普通用户登录</button>
+    <button class="btn-switch" onclick="showRegister()">注册新账号</button>
+    <p style="text-align:center;margin-top:15px;font-size:13px;color:#aaa;">
+        管理员: admin / 123456
+    </p>
+</div>
+
+<!-- 注册页面 -->
+<div id="registerPage" class="login-box hide">
+    <h3>用户注册</h3>
+    <input id="reg_user" placeholder="设置用户名">
+    <input id="reg_pwd" type="password" placeholder="设置密码">
+    <button class="btn-register" onclick="registerUser()">完成注册</button>
+    <button class="btn-switch" onclick="showLogin()">返回登录</button>
+</div>
+
+<!-- 顶部导航 -->
+<div id="mainNav" class="nav hide">
+    <button id="navHome" onclick="show('home')">首页状态</button>
+    <button id="navCabManage" onclick="show('cabManage')">柜子管理</button>
+    <button id="navUserManage" onclick="show('userManage')">用户管理</button>
+    <button id="navLog" onclick="show('log')">操作日志</button>
+    <button id="navSave" onclick="show('save')">骑手存餐</button>
+    <button id="navTake" onclick="show('take')">用户取餐</button>
+</div>
+<div id="logoutArea" class="logout-btn hide">
+    <button onclick="logout()">退出登录</button>
+</div>
+
+<!-- 首页状态页 -->
+<div id="home" class="page active hide">
+    <div class="card">
+        <h3>🗄️ 柜子状态</h3>
+        <p>
+            <span class="label">柜1：</span>
+            <span id="d1" class="badge badge-free">空闲</span>
+        </p>
+        <p>
+            <span class="label">柜2：</span>
+            <span id="d2" class="badge badge-free">空闲</span>
+        </p>
+    </div>
+
+    <div class="card">
+        <h3>🌡️ 环境监测</h3>
+        <p><span class="label">温度：</span><span id="temp">--</span> ℃</p>
+        <p><span class="label">湿度：</span><span id="humi">--</span> %RH</p>
+        <p><span class="label">风扇：</span><span id="fan">关闭</span></p>
+        <button class="action btn-refresh" style="margin-top:15px" onclick="refreshStatus()">刷新状态</button>
+    </div>
+
+    <div id="unlockCard" class="card hide">
+        <h3>🔧 管理员紧急开锁</h3>
+        <div class="btn-group-row">
+            <button class="action btn-unlock" onclick="unlockCab(1)">打开柜1</button>
+            <button class="action btn-unlock" onclick="unlockCab(2)">打开柜2</button>
+        </div>
+    </div>
+</div>
+
+<!-- 柜子管理页面 -->
+<div id="cabManage" class="page hide">
+    <div class="card">
+        <h3>🗄️ 柜子管理（锁定=维修禁用）</h3>
+        <p>当前柜子列表：</p>
+        <div id="cabList" class="cab-list"></div>
+
+        <input id="cabOperNum" placeholder="输入柜子编号（例：3）" type="text">
+        <div class="btn-group-row">
+            <button class="action btn-add" onclick="addNewCab()">新增柜子</button>
+            <button class="action btn-del" onclick="delCab()">删除柜子</button>
+        </div>
+        <p id="cabTip" class="tip"></p>
+    </div>
+</div>
+
+<!-- 用户管理页面 -->
+<div id="userManage" class="page hide">
+    <div class="card">
+        <h3>👥 用户管理（管理员）</h3>
+        <div id="userList" class="user-list"></div>
+        <p class="tip" style="font-size:13px;color:#aaa;">支持查看、删除用户</p>
+    </div>
+</div>
+
+<!-- 存餐页面 -->
+<div id="save" class="page hide">
+    <div class="card">
+        <h3>🚴‍♂️ 骑手存餐</h3>
+        <input id="phone" placeholder="请输入顾客手机号" type="text">
+        <button class="action btn-save" onclick="saveFood()">确认存餐</button>
+        <p id="saveMsg" class="tip"></p>
+    </div>
+</div>
+
+<!-- 取餐页面 -->
+<div id="take" class="page hide">
+    <div class="card" id="takeCard">
+        <h3>📥 用户取餐</h3>
+        <p style="text-align:center; margin-bottom:15px;">请在矩阵键盘输入4位取餐码</p>
+        <div class="otp-box">
+            <input class="otp" readonly>
+            <input class="otp" readonly>
+            <input class="otp" readonly>
+            <input class="otp" readonly>
+        </div>
+        <p id="result" class="tip"></p>
+    </div>
+</div>
+
+<!-- 操作日志页 -->
+<div id="log" class="page hide">
+    <div class="card">
+        <h3>📋 操作记录</h3>
+        <button class="action btn-clear-log" onclick="clearLog()">清空全部日志</button>
+        <div id="logContent" class="log-area"></div>
+    </div>
+</div>
+
+<script>
+// 全局变量
+let userRole = "";
+let cabArray = ["柜1", "柜2"];
+let cabStatus = {"柜1":"空闲","柜2":"空闲"};
+
+// 柜子锁定状态（true=锁定禁用）
+let cabLocked = JSON.parse(localStorage.getItem("cabLocked")) || {"柜1":false,"柜2":false};
+
+// MQTT
+const client = mqtt.connect("ws://g36f38a6.ala.dedicated.aliyun.emqxcloud.cn:8083/mqtt", {
+    username: "waimaigui",
+    password: "123456"
+});
+
+// 默认用户
+const adminAccount = { user: "admin", pwd: "123456" };
+let normalUsers = JSON.parse(localStorage.getItem("normalUsers")) || [];
+let logList = JSON.parse(localStorage.getItem("cabLog")) || [];
+
+client.on("connect", () => {
+    client.subscribe("guizi/state");
+    console.log("✅ MQTT 连接成功");
+});
+
+// 页面切换
+function showLogin() {
+    document.getElementById("loginPage").classList.remove("hide");
+    document.getElementById("registerPage").classList.add("hide");
+}
+function showRegister() {
+    document.getElementById("loginPage").classList.add("hide");
+    document.getElementById("registerPage").classList.remove("hide");
+}
+
+// 注册
+function registerUser() {
+    let u = document.getElementById("reg_user").value.trim();
+    let p = document.getElementById("reg_pwd").value.trim();
+    if (!u || !p) { alert("请输入用户名和密码！"); return; }
+    if (u == "admin") { alert("管理员不可注册！"); return; }
+    let exists = normalUsers.some(item => item.user == u);
+    if (exists) { alert("用户名已存在！"); return; }
+    normalUsers.push({ user: u, pwd: p });
+    localStorage.setItem("normalUsers", JSON.stringify(normalUsers));
+    alert("注册成功！");
+    showLogin();
+}
+
+// 登录
+function login(role) {
+    let u = document.getElementById("username").value.trim();
+    let p = document.getElementById("pwd").value.trim();
+
+    if (role == "admin") {
+        if (u == adminAccount.user && p == adminAccount.pwd) userRole = "admin";
+        else { alert("管理员密码错误"); return; }
+    } else {
+        let find = normalUsers.find(item => item.user == u && item.pwd == p);
+        if (!find) { alert("账号或密码错误"); return; }
+        userRole = "user";
+    }
+
+    document.getElementById("loginPage").classList.add("hide");
+    document.getElementById("mainNav").classList.remove("hide");
+    document.getElementById("logoutArea").classList.remove("hide");
+    document.querySelectorAll(".page").forEach(i => {i.classList.add("hide");});
+
+    if (userRole == "admin") {
+        document.getElementById("home").classList.remove("hide");
+        document.getElementById("cabManage").classList.remove("hide");
+        document.getElementById("userManage").classList.remove("hide");
+        document.getElementById("log").classList.remove("hide");
+        document.getElementById("unlockCard").classList.remove("hide");
+        document.getElementById("navSave").classList.add("hide");
+        document.getElementById("navTake").classList.add("hide");
+        renderUserList();
+    } else {
+        document.getElementById("home").classList.remove("hide");
+        document.getElementById("save").classList.remove("hide");
+        document.getElementById("take").classList.remove("hide");
+        document.getElementById("navCabManage").classList.add("hide");
+        document.getElementById("navUserManage").classList.add("hide");
+        document.getElementById("navLog").classList.add("hide");
+    }
+    alert("登录成功！");
+    show("home");
+    renderLog();
+    renderCabList();
+}
+
+// 退出
+function logout() {
+    userRole = "";
+    document.getElementById("mainNav").classList.add("hide");
+    document.getElementById("logoutArea").classList.add("hide");
+    document.querySelectorAll(".page").forEach(i => {i.classList.add("hide");});
+    showLogin();
+}
+
+// 用户管理
+function renderUserList() {
+    let d = document.getElementById("userList");
+    d.innerHTML = "";
+    normalUsers.forEach((item, idx) => {
+        let div = document.createElement("div");
+        div.className = "user-item";
+        div.innerHTML = `<span>${item.user}</span><button onclick="deleteUser(${idx})">删除</button>`;
+        d.appendChild(div);
+    });
+}
+function deleteUser(idx) {
+    if (!confirm("确定删除？")) return;
+    normalUsers.splice(idx,1);
+    localStorage.setItem("normalUsers", JSON.stringify(normalUsers));
+    renderUserList();
+    addLog("管理员删除用户");
+}
+
+// 页面显示
+function show(p) {
+    document.querySelectorAll(".page").forEach(e => {e.classList.remove("active");e.classList.add("hide");});
+    document.getElementById(p).classList.add("active");
+    document.getElementById(p).classList.remove("hide");
+    resetTakeCard();
+}
+function resetTakeCard() {
+    document.getElementById("takeCard").classList.remove("card-success","card-fail");
+}
+
+function refreshStatus() { addLog("刷新状态"); alert("✅ 已刷新"); }
+
+// ------------------------------
+// 柜子锁定/启用功能（新增）
+// ------------------------------
+function toggleLockCab(cabName) {
+    cabLocked[cabName] = !cabLocked[cabName];
+    localStorage.setItem("cabLocked", JSON.stringify(cabLocked));
+    renderCabList();
+    addLog((cabLocked[cabName]?"锁定":"启用")+"柜子："+cabName);
+}
+
+// 渲染柜子（带锁定）
+function renderCabList() {
+    let d = document.getElementById("cabList");
+    d.innerHTML = "";
+    cabArray.forEach(item => {
+        let div = document.createElement("div");
+        div.className = "cab-item";
+        let lockText = cabLocked[item] ? "已锁定" : "正常";
+        let lockColor = cabLocked[item] ? "badge-lock" : "";
+        let btnText = cabLocked[item] ? "启用" : "锁定";
+
+        div.innerHTML = `
+            <span>${item}</span>
+            <div style="display:flex;align-items:center;gap:5px;">
+                <span class="badge ${lockColor}">${lockText}</span>
+                <button class="action btn-lock" style="padding:4px 8px;font-size:12px;" onclick="toggleLockCab('${item}')">${btnText}</button>
+            </div>
+        `;
+        d.appendChild(div);
+    });
+}
+
+// 新增柜子
+function addNewCab() {
+    let num = document.getElementById("cabOperNum").value.trim();
+    let tip = document.getElementById("cabTip");
+    if (!num) { tip.innerText="输入编号"; setTimeout(()=>tip.innerText="",2000); return; }
+    let name = `柜${num}`;
+    if (cabArray.includes(name)) { tip.innerText="已存在"; setTimeout(()=>tip.innerText="",2000); return; }
+    cabArray.push(name);
+    cabStatus[name] = "空闲";
+    cabLocked[name] = false;
+    localStorage.setItem("cabLocked", JSON.stringify(cabLocked));
+    renderCabList();
+    document.getElementById("cabOperNum").value = "";
+    tip.innerText = "新增成功";
+    addLog("新增柜子："+name);
+    setTimeout(()=>tip.innerText="",2000);
+}
+
+// 删除柜子
+function delCab() {
+    let num = document.getElementById("cabOperNum").value.trim();
+    let tip = document.getElementById("cabTip");
+    if (!num) { tip.innerText="输入编号"; setTimeout(()=>tip.innerText="",2000); return; }
+    let name = `柜${num}`;
+    let idx = cabArray.indexOf(name);
+    if (idx == -1) { tip.innerText="不存在"; setTimeout(()=>tip.innerText="",2000); return; }
+    if (cabArray.length <=1) { tip.innerText="至少保留1个"; setTimeout(()=>tip.innerText="",2000); return; }
+    cabArray.splice(idx,1);
+    delete cabStatus[name];
+    delete cabLocked[name];
+    localStorage.setItem("cabLocked", JSON.stringify(cabLocked));
+    renderCabList();
+    tip.innerText = "删除成功";
+    addLog("删除柜子："+name);
+    setTimeout(()=>tip.innerText="",2000);
+}
+
+// ------------------------------
+// 存餐自动跳过锁定柜子（核心）
+// ------------------------------
+function getAvailableCab() {
+    for (let c of cabArray) {
+        if (!cabLocked[c] && cabStatus[c] == "空闲") return c;
+    }
+    return null;
+}
+
+// 业务功能
+function saveFood() {
+    let phone = document.getElementById("phone").value.trim();
+    if (!phone) { alert("输入手机号"); return; }
+
+    let targetCab = getAvailableCab();
+    if (!targetCab) {
+        alert("暂无可用柜子（部分已锁定维修）");
+        return;
+    }
+
+    client.publish("guizi/cmd", "save|"+phone);
+    addLog("存餐："+phone+" → "+targetCab);
+    document.getElementById("saveMsg").innerText = "✅ 存餐成功（"+targetCab+"）";
+    setTimeout(()=>document.getElementById("saveMsg").innerText="",3000);
+}
+
+function unlockCab(num) {
+    client.publish("guizi/cmd", "unlock"+num);
+    addLog("管理员开锁：柜"+num);
+    alert("✅ 已发送开锁指令");
+}
+
+// 日志
+function addLog(t) {
+    let time = new Date().toLocaleString();
+    logList.push(`[${time}] ${t}`);
+    if (logList.length>50) logList.shift();
+    localStorage.setItem("cabLog", JSON.stringify(logList));
+    renderLog();
+}
+function renderLog() {
+    let d = document.getElementById("logContent");
+    d.innerHTML = "";
+    logList.forEach(item => {
+        let div = document.createElement("div");
+        div.className = "log-item";
+        div.innerText = item;
+        d.appendChild(div);
+    });
+}
+function clearLog() {
+    if(!confirm("确定清空？"))return;
+    logList=[];
+    localStorage.setItem("cabLog", JSON.stringify(logList));
+    renderLog();
+}
+
+// MQTT接收
+client.on("message", (topic, msg) => {
+    let d = msg.toString();
+    let box = document.getElementsByClassName("otp");
+    let res = document.getElementById("result");
+    let takeCard = document.getElementById("takeCard");
+
+    if (d.startsWith("input|")) {
+        let code = d.replace("input|", "");
+        for (let i=0;i<4;i++) box[i].value = code[i]||"";
+        return;
+    }
+
+    try {
+        let j = JSON.parse(d);
+        document.getElementById("d1").innerText = j.door1?"占用":"空闲";
+        document.getElementById("d2").innerText = j.door2?"占用":"空闲";
+        document.getElementById("d1").className = j.door1?"badge badge-used":"badge badge-free";
+        document.getElementById("d2").className = j.door2?"badge badge-used":"badge badge-free";
+        document.getElementById("temp").innerText = j.temp;
+        document.getElementById("humi").innerText = j.humi;
+        document.getElementById("fan").innerText = j.fan?"开启":"关闭";
+        cabStatus["柜1"] = j.door1?"占用":"空闲";
+        cabStatus["柜2"] = j.door2?"占用":"空闲";
+        renderCabList();
+        return;
+    } catch(e){}
+
+    if (d === "success") {
+        res.innerText = "✅ 取餐成功";
+        takeCard.classList.add("card-success");
+        addLog("取餐成功");
+        setTimeout(()=>{res.innerText="";resetTakeCard();},2600);
+    }
+    if (d === "fail") {
+        res.innerText = "❌ 取餐码错误";
+        takeCard.classList.add("card-fail");
+        setTimeout(()=>{res.innerText="";resetTakeCard();},2600);
+    }
+});
+
+window.onload = function(){
+    renderLog();
+    renderCabList();
+}
+</script>
+</body>
+</html>
